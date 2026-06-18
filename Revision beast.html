@@ -1,0 +1,382 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// REVISION BEAST AI v3.0 — Production-Ready
+// Architecture: Feature-sliced, hook-driven, zero memory leaks
+// ═══════════════════════════════════════════════════════════════════════════════
+
+import { useState, useEffect, useRef, useCallback, useReducer, useMemo, memo } from "react";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DESIGN TOKENS
+// ─────────────────────────────────────────────────────────────────────────────
+const T = {
+  bg0:"#07060f", bg1:"#0e0c1e", bg2:"#14112a", bg3:"#1c1836",
+  border:"#2a2450", borderHi:"#6d28d9",
+  purple:"#7c3aed", purpleHi:"#9333ea", purpleSoft:"#7c3aed18", purpleMid:"#7c3aed40",
+  violet:"#a78bfa", violetSoft:"#a78bfa20",
+  green:"#22c55e", greenSoft:"#22c55e18",
+  amber:"#f59e0b", amberSoft:"#f59e0b18",
+  red:"#ef4444", redSoft:"#ef444418",
+  blue:"#3b82f6", blueSoft:"#3b82f618",
+  pink:"#ec4899",
+  text0:"#f5f3ff", text1:"#c4b5fd", text2:"#8b83a3", text3:"#4c4570",
+  grad:"linear-gradient(135deg,#7c3aed,#9333ea)",
+  gradGold:"linear-gradient(135deg,#f59e0b,#ef4444)",
+  gradGreen:"linear-gradient(135deg,#059669,#22c55e)",
+  shadow:"0 8px 32px #7c3aed22", shadowLg:"0 16px 64px #7c3aed33",
+  r:{ sm:8, md:14, lg:20, xl:24, full:9999 },
+};
+
+const css = `
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@600;700;800&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:${T.bg0};color:${T.text0};font-family:'Inter',sans-serif;overscroll-behavior:none;}
+  input,textarea,button{font-family:inherit;}
+  ::-webkit-scrollbar{width:4px;} ::-webkit-scrollbar-track{background:transparent;} ::-webkit-scrollbar-thumb{background:${T.border};border-radius:99px;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  @keyframes slideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes pop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+  @keyframes wave{0%,100%{transform:scaleY(1)}50%{transform:scaleY(2.2)}}
+  @keyframes glow{0%,100%{box-shadow:0 0 10px #7c3aed44}50%{box-shadow:0 0 28px #7c3aed88}}
+  .slide-up{animation:slideUp .28s cubic-bezier(.2,.8,.2,1) both}
+  .fade-in{animation:fadeIn .22s ease both}
+  .pop{animation:pop .3s cubic-bezier(.2,.8,.2,1) both}
+`;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EXAM CATALOG
+// ─────────────────────────────────────────────────────────────────────────────
+const EXAM_CATALOG = [
+  { category:"School Boards", icon:"📚", exams:[
+    { id:"cbse10", label:"CBSE Class 10", badge:"Board", color:T.blue },
+    { id:"cbse11", label:"CBSE Class 11", badge:"Board", color:T.blue },
+    { id:"cbse12", label:"CBSE Class 12", badge:"Board", color:T.blue },
+    { id:"icse10", label:"ICSE Class 10", badge:"Board", color:T.blue },
+  ]},
+  { category:"Engineering", icon:"⚙️", exams:[
+    { id:"jee_main", label:"JEE Main", badge:"Hot🔥", color:T.purple },
+    { id:"jee_adv", label:"JEE Advanced", badge:"Elite", color:T.purple },
+    { id:"bitsat", label:"BITSAT", badge:"Engg", color:T.purple },
+    { id:"mhtcet", label:"MHT CET", badge:"Engg", color:T.purple },
+    { id:"wbjee", label:"WBJEE", badge:"Engg", color:T.purple },
+  ]},
+  { category:"Medical", icon:"🏥", exams:[
+    { id:"neet_ug", label:"NEET UG", badge:"Hot🔥", color:T.green },
+    { id:"neet_pg", label:"NEET PG", badge:"PG", color:T.green },
+    { id:"aiims", label:"AIIMS", badge:"Elite", color:T.green },
+  ]},
+  { category:"Government", icon:"🏛️", exams:[
+    { id:"upsc", label:"UPSC CSE", badge:"IAS", color:T.amber },
+    { id:"ssc_cgl", label:"SSC CGL", badge:"Gov", color:T.amber },
+    { id:"ssc_chsl", label:"SSC CHSL", badge:"Gov", color:T.amber },
+    { id:"epfo", label:"EPFO", badge:"Gov", color:T.amber },
+  ]},
+  { category:"Banking", icon:"🏦", exams:[
+    { id:"ibps_po", label:"IBPS PO", badge:"Bank", color:T.blue },
+    { id:"sbi_po", label:"SBI PO", badge:"Bank", color:T.blue },
+    { id:"rbi_b", label:"RBI Grade B", badge:"Elite", color:T.blue },
+    { id:"ibps_clerk", label:"IBPS Clerk", badge:"Bank", color:T.blue },
+  ]},
+  { category:"MBA", icon:"💼", exams:[
+    { id:"cat", label:"CAT", badge:"MBA", color:T.pink },
+    { id:"xat", label:"XAT", badge:"MBA", color:T.pink },
+    { id:"gmat", label:"GMAT", badge:"Intl", color:T.pink },
+  ]},
+  { category:"Defence", icon:"⭐", exams:[
+    { id:"nda", label:"NDA", badge:"Army", color:T.amber },
+    { id:"cds", label:"CDS", badge:"Army", color:T.amber },
+    { id:"afcat", label:"AFCAT", badge:"Air", color:T.amber },
+  ]},
+  { category:"Law", icon:"⚖️", exams:[
+    { id:"clat", label:"CLAT", badge:"Law", color:T.red },
+    { id:"ailet", label:"AILET", badge:"Law", color:T.red },
+  ]},
+  { category:"Railways", icon:"🚂", exams:[
+    { id:"rrb_ntpc", label:"RRB NTPC", badge:"Rail", color:T.amber },
+    { id:"rrb_gd", label:"RRB Group D", badge:"Rail", color:T.amber },
+  ]},
+  { category:"Teaching", icon:"👨‍🏫", exams:[
+    { id:"ctet", label:"CTET", badge:"TET", color:T.green },
+    { id:"uptet", label:"UPTET", badge:"TET", color:T.green },
+  ]},
+  { category:"Commerce & CA", icon:"📊", exams:[
+    { id:"ca_found", label:"CA Foundation", badge:"CA", color:T.blue },
+    { id:"ca_inter", label:"CA Inter", badge:"CA", color:T.blue },
+  ]},
+  { category:"Coding & Tech", icon:"💻", exams:[
+    { id:"dsa", label:"DSA Prep", badge:"Code", color:T.purple },
+    { id:"placement", label:"Placements", badge:"Code", color:T.purple },
+    { id:"sys_design", label:"System Design", badge:"Senior", color:T.purple },
+  ]},
+  { category:"International", icon:"🌍", exams:[
+    { id:"sat", label:"SAT", badge:"Intl", color:T.blue },
+    { id:"gre", label:"GRE", badge:"Intl", color:T.blue },
+    { id:"ielts", label:"IELTS", badge:"Intl", color:T.green },
+  ]},
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SYLLABUS — Complete 11+12 + Class 10
+// ─────────────────────────────────────────────────────────────────────────────
+const SYLLABUS = {
+  jee_main:{
+    Physics:{
+      "Class 11":["Physical World & Measurement","Kinematics – 1D Motion","Kinematics – 2D & Projectile","Laws of Motion & Friction","Work, Energy & Power","Centre of Mass & Collisions","Rotational Motion & Moment of Inertia","Gravitation","Elasticity & Surface Tension","Fluid Mechanics","Thermodynamics","Kinetic Theory of Gases","SHM & Oscillations","Waves & Sound"],
+      "Class 12":["Electrostatics – Coulomb's Law & Electric Field","Electric Potential & Capacitance","Current Electricity & Ohm's Law","Moving Charges & Biot-Savart Law","Magnetism & Magnetic Properties","Electromagnetic Induction – Faraday & Lenz","AC Circuits & LCR","Electromagnetic Waves","Ray Optics – Reflection & Refraction","Wave Optics – Interference & Diffraction","Photoelectric Effect & Dual Nature","Atomic Models & Hydrogen Spectrum","Nuclear Physics – Radioactivity & Fission","Semiconductor Devices & Logic Gates"],
+    },
+    Chemistry:{
+      "Class 11":["Mole Concept & Stoichiometry","Atomic Structure & Quantum Numbers","Periodic Table & Periodicity","Chemical Bonding – VSEPR & MO Theory","States of Matter – Gas Laws","Chemical Thermodynamics","Chemical Equilibrium – Le Chatelier","Ionic Equilibrium & pH","Redox Basics","s-Block Elements","p-Block Groups 13–14","Organic – IUPAC & Isomerism","Hydrocarbons","Environmental Chemistry"],
+      "Class 12":["Solid State – Crystal Structures","Solutions & Colligative Properties","Electrochemistry – Cells & Nernst","Chemical Kinetics – Rate Laws","Surface Chemistry","Metallurgy","p-Block Groups 15–18","d & f Block Elements","Coordination Compounds","Haloalkanes & Haloarenes","Alcohols, Phenols & Ethers","Carbonyl Compounds","Carboxylic Acids","Amines & Diazonium","Biomolecules","Polymers"],
+    },
+    Mathematics:{
+      "Class 11":["Sets, Relations & Functions","Trigonometric Functions & Identities","Trigonometric Equations","Inverse Trigonometric Functions","Complex Numbers","Quadratic Equations & Inequalities","Sequences & Series – AP GP HP","Permutations & Combinations","Binomial Theorem","Straight Lines","Conic Sections","3D Geometry Intro","Limits & Derivatives","Mathematical Induction","Statistics & Probability"],
+      "Class 12":["Matrices","Determinants","Continuity & Differentiability","Differentiation – Chain Rule Implicit Parametric","Applications of Derivatives","Indefinite Integrals","Definite Integrals & Properties","Area Under Curves","Differential Equations","Vector Algebra","3D Geometry – Lines & Planes","Linear Programming","Probability – Bayes Theorem"],
+    },
+  },
+  jee_adv:{
+    Physics:{ "Advanced":["Mechanics – Rigid Body","Thermodynamics – Carnot & Entropy","Electrostatics – Advanced","Magnetism – Advanced","Optics – Wave & Ray Advanced","Modern Physics","Waves – Advanced"] },
+    Chemistry:{ "Advanced":["Organic Mechanisms – Named Reactions","Electrochemistry Advanced","Chemical Kinetics Advanced","Stereochemistry R/S E/Z","Inorganic – Group Properties"] },
+    Mathematics:{ "Advanced":["Calculus – Advanced Integration","Complex Numbers Advanced","Conics Advanced","Probability Advanced","Number Theory Basics"] },
+  },
+  neet_ug:{
+    Physics:{
+      "Class 11":["Kinematics","Laws of Motion","Work & Energy","Rotational Motion","Gravitation","Properties of Matter","Thermodynamics","Oscillations","Waves"],
+      "Class 12":["Electrostatics","Current Electricity","Magnetism","EM Induction","Optics","Modern Physics","Semiconductors"],
+    },
+    Chemistry:{
+      "Class 11":["Basic Concepts & Mole","Atomic Structure","Periodic Table","Chemical Bonding","Thermodynamics","Equilibrium","Redox","Organic Basics","Hydrocarbons"],
+      "Class 12":["Solutions","Electrochemistry","Chemical Kinetics","Coordination Compounds","Haloalkanes","Biomolecules","Polymers"],
+    },
+    Biology:{
+      "Class 11":["Cell Biology & Cell Division","Biomolecules","Plant Morphology & Anatomy","Photosynthesis","Respiration in Plants","Digestion & Absorption","Breathing & Gas Exchange","Circulation","Excretion","Locomotion & Movement","Neural Coordination","Chemical Coordination","Animal Kingdom","Plant Kingdom"],
+      "Class 12":["Sexual Reproduction – Plants","Human Reproduction","Reproductive Health","Genetics – Mendel's Laws","Molecular Biology – DNA & RNA","Evolution","Human Health & Disease","Microbes in Human Welfare","Biotechnology – Principles","Biotechnology – Applications","Ecology & Ecosystems","Biodiversity & Conservation","Environmental Issues"],
+    },
+  },
+  cbse10:{
+    Mathematics:{ "All Chapters":["Real Numbers","Polynomials","Linear Equations in Two Variables","Quadratic Equations","Arithmetic Progressions","Triangles & Similarity","Coordinate Geometry","Trigonometry – Ratios & Identities","Heights & Distances","Circles & Tangents","Areas Related to Circles","Surface Areas & Volumes","Statistics","Probability"] },
+    Science:{
+      "Physics":["Light – Reflection","Light – Refraction & Lenses","Human Eye","Electricity","Magnetic Effects of Current","Sources of Energy"],
+      "Chemistry":["Chemical Reactions & Equations","Acids, Bases & Salts","Metals & Non-Metals","Carbon & its Compounds","Periodic Classification"],
+      "Biology":["Life Processes","Control & Coordination","Reproduction in Organisms","Heredity & Evolution","Our Environment","Natural Resources"],
+    },
+    "Social Science":{
+      "History":["Nationalism in Europe","Nationalism in India","Making of Global World","Age of Industrialisation","Print Culture"],
+      "Geography":["Resources & Development","Forest & Wildlife","Water Resources","Agriculture","Minerals & Energy Resources","Manufacturing Industries","Lifelines of National Economy"],
+      "Civics":["Power Sharing","Federalism","Democracy & Diversity","Gender Religion & Caste","Political Parties","Outcomes of Democracy"],
+      "Economics":["Development","Sectors of Indian Economy","Money & Credit","Globalisation","Consumer Rights"],
+    },
+    English:{ "Literature":["First Flight – Prose & Poetry","Footprints Without Feet","Writing Skills & Grammar"] },
+    Hindi:{ "All":["Kshitij – Gadya & Kavya","Kritika","Sparsh","Sanchayan","Vyakaran"] },
+  },
+  cbse11:{
+    Physics:{ "Class 11":["Units & Measurement","Kinematics","Laws of Motion","Work & Energy","System of Particles","Gravitation","Mechanical Properties","Thermal Properties","Thermodynamics","Kinetic Theory","Oscillations","Waves"] },
+    Chemistry:{ "Class 11":["Basic Concepts","Atomic Structure","Periodic Table","Chemical Bonding","States of Matter","Thermodynamics","Equilibrium","Redox","Hydrogen","s-Block","p-Block 13-14","Organic Basics","Hydrocarbons","Environmental Chemistry"] },
+    Mathematics:{ "Class 11":["Sets","Relations & Functions","Trigonometry","Complex Numbers","Quadratic Equations","Permutations","Binomial Theorem","Sequences & Series","Straight Lines","Conics","3D Intro","Limits","Mathematical Induction","Statistics","Probability"] },
+    Biology:{ "Class 11":["Living World","Biological Classification","Plant Kingdom","Animal Kingdom","Morphology","Anatomy","Cell Biology","Biomolecules","Cell Division","Transport in Plants","Mineral Nutrition","Photosynthesis","Respiration","Plant Growth","Digestion","Breathing","Circulation","Excretion","Locomotion","Neural Control","Chemical Coordination"] },
+  },
+  cbse12:{
+    Physics:{ "Class 12":["Electrostatics","Current Electricity","Magnetic Effects","Magnetism","EM Induction","AC Circuits","EM Waves","Ray Optics","Wave Optics","Dual Nature","Atoms","Nuclei","Semiconductors","Communication Systems"] },
+    Chemistry:{ "Class 12":["Solid State","Solutions","Electrochemistry","Chemical Kinetics","Surface Chemistry","Metallurgy","p-Block 15-18","d & f Block","Coordination Compounds","Haloalkanes","Alcohols & Phenols","Carbonyl Compounds","Carboxylic Acids","Amines","Biomolecules","Polymers","Chemistry in Everyday Life"] },
+    Mathematics:{ "Class 12":["Relations & Functions","Inverse Trig","Matrices","Determinants","Continuity","Differentiation","Applications of Derivatives","Integration","Definite Integrals","Area","Differential Equations","Vectors","3D Geometry","Linear Programming","Probability"] },
+    Biology:{ "Class 12":["Sexual Reproduction – Plants","Human Reproduction","Reproductive Health","Genetics","Molecular Biology","Evolution","Human Health & Disease","Microbes","Biotechnology – Principles","Biotechnology – Applications","Organisms & Populations","Ecosystem","Biodiversity","Environmental Issues"] },
+  },
+  upsc:{
+    History:{ "Ancient":["Indus Valley","Vedic Period","Mauryan Empire","Gupta Empire"],"Medieval":["Delhi Sultanate","Mughal Empire","Bhakti & Sufi"],"Modern":["British Rule","Freedom Struggle","1857 Revolt","Partition & Independence"] },
+    Geography:{ "Physical":["Geomorphology","Climatology","Oceanography","Biogeography"],"Indian":["Physiography","Climate of India","Rivers & Drainage","Soils","Natural Vegetation","Agriculture"] },
+    Polity:{ "Constitution":["Preamble","Fundamental Rights","DPSP","Constitutional Amendments"],"Institutions":["Parliament","President & Cabinet","Judiciary","Elections & EC","Local Governance"] },
+    Economy:{ "Basics":["National Income – GDP GNP","Money & Banking – RBI","Inflation & Fiscal Policy","Balance of Payments"],"Indian":["Agriculture & Food Security","Industries","Services & IT","External Sector","Budget & Taxation"] },
+    "Science & Tech":{ "All":["Space Technology – ISRO","Defence Technology","Biotechnology","IT & Cyber Security","Nuclear & Renewable Energy"] },
+  },
+  cat:{
+    "Quantitative Aptitude":{ "Arithmetic":["Number Systems","Percentages","Profit Loss & Discount","Simple & Compound Interest","Ratio Proportion & Partnership","Time Speed Distance","Time & Work","Averages & Mixtures"],"Algebra & Geometry":["Equations & Inequalities","Logarithms","Sequences & Progressions","Permutations & Combinations","Probability & Sets","Coordinate Geometry","Mensuration & Trigonometry"] },
+    "VARC":{ "RC":["Reading Comprehension – Inference","RC – Tone & Author's View","Para Summary","Para Jumbles","Odd Sentence Out"],"Verbal":["Grammar – Sentence Correction","Vocabulary in Context","Critical Reasoning"] },
+    "DILR":{ "DI":["Tables & Caselets","Bar & Line Graphs","Pie Charts","Networks"],"LR":["Arrangements","Blood Relations","Syllogisms","Puzzles & Grids","Games & Tournaments"] },
+  },
+  ssc_cgl:{
+    "General Intelligence":{ "All":["Series – Number & Letter","Analogies","Classification","Coding-Decoding","Blood Relations","Directions","Order & Ranking","Puzzles & Matrix","Statement & Conclusions"] },
+    "General Awareness":{ "All":["Indian History – Modern","Indian Geography","Indian Polity","Static GK – Awards Books Sports","Current Affairs","Science – Physics Chemistry Biology"] },
+    Mathematics:{ "All":["Number System & HCF LCM","Percentage & Ratio","Profit Loss & Discount","SI & CI","Time & Work","Speed Distance Time","Geometry","Mensuration","Trigonometry","Data Interpretation","Algebra"] },
+    English:{ "All":["Reading Comprehension","Vocabulary","Cloze Test","Spotting Errors","Sentence Improvement","Para Jumbles","Idioms & Phrases","One Word Substitution","Synonyms & Antonyms"] },
+  },
+  dsa:{
+    "Data Structures":{ "Linear":["Arrays – Sliding Window Two Pointers","Strings – Pattern Matching Hashing","Linked Lists – Singly Doubly Circular","Stack – Monotonic Stack","Queue – Deque Priority Queue BFS"],"Non-Linear":["Trees – BST AVL Segment Tree","Heaps – Min Max","Tries – Prefix Trees","Graphs – BFS DFS Shortest Path","Disjoint Set Union (DSU)","Hashing – HashMap HashSet"] },
+    Algorithms:{ "Core":["Sorting – Merge Quick Heap Counting","Binary Search – Advanced","Recursion & Backtracking","Dynamic Programming – 1D 2D","Greedy Algorithms","Divide & Conquer","Bit Manipulation"] },
+  },
+  placement:{
+    Aptitude:{ "Quant":["Number Theory","Percentages & Ratios","Time & Work","Speed & Distance","Probability & Combinations"] },
+    "Technical CS":{ "Core":["OOPs Concepts","DBMS – SQL Normalization","OS – Process Memory Deadlocks","Networking – OSI TCP/IP HTTP","System Design Basics"] },
+    "HR & Behavioral":{ "All":["Tell Me About Yourself","Strengths & Weaknesses","STAR Method","Leadership & Teamwork","Conflict Resolution"] },
+  },
+  nda:{
+    Mathematics:{ "All":["Algebra","Matrices & Determinants","Trigonometry","Analytical Geometry 2D 3D","Differential Calculus","Integral Calculus","Differential Equations","Vector Algebra","Statistics & Probability"] },
+    "General Ability":{ "Science":["Physics","Chemistry","Biology"],"General":["History of India","Indian Geography","Polity & Constitution","Current Events","Basic English"] },
+  },
+  clat:{
+    "Legal Reasoning":{ "All":["Principles & Fact Application","Constitutional Law Basics","Criminal Law Basics","Contract Law","Tort Law","Legal GK"] },
+    English:{ "All":["Reading Comprehension","Para Completion","Vocabulary Usage","Grammar","Critical Reasoning"] },
+    "General Knowledge":{ "All":["Current Affairs – National","Current Affairs – International","Static GK","Legal & Constitutional GK"] },
+    "Logical Reasoning":{ "All":["Analogy","Classification","Series Completion","Blood Relations","Directions","Critical Reasoning"] },
+    "Quantitative Techniques":{ "All":["Basic Maths – Percentages Ratios","Data Interpretation","Mensuration"] },
+  },
+};
+
+// For exams not in SYLLABUS, generate subjects dynamically
+const FALLBACK_SUBJECTS = {
+  ibps_po:["Quantitative Aptitude","Reasoning","English","General Awareness","Computer Knowledge"],
+  sbi_po:["Quantitative Aptitude","Reasoning","English","General Awareness"],
+  rbi_b:["Economics","Finance","Management","Reasoning","English"],
+  rrb_ntpc:["Mathematics","General Intelligence","General Awareness","English"],
+  rrb_gd:["Mathematics","General Intelligence","General Awareness"],
+  ctet:["Child Development & Pedagogy","Language I","Language II","Mathematics","EVS"],
+  uptet:["Child Development & Pedagogy","Language I","Language II","Mathematics","Science","Social Science"],
+  ca_found:["Principles of Accounting","Business Laws","Business Mathematics","Business Economics"],
+  ca_inter:["Accounting","Corporate Laws","Cost Management","Taxation","Auditing","Financial Management"],
+  sat:["Reading & Writing","Mathematics","Essay (Optional)"],
+  gre:["Verbal Reasoning","Quantitative Reasoning","Analytical Writing"],
+  ielts:["Listening","Reading","Writing","Speaking"],
+  sys_design:["System Design Fundamentals","Database Design","API Design","Scalability","Microservices","Real-World System Designs"],
+  aiims:["Physics","Chemistry","Biology","General Knowledge & Aptitude"],
+  bitsat:["Physics","Chemistry","Mathematics","English & Logical Reasoning"],
+  mhtcet:["Physics","Chemistry","Mathematics"],
+  wbjee:["Physics","Chemistry","Mathematics"],
+  xat:["Verbal & Logical Ability","Decision Making","Quantitative Ability","General Knowledge"],
+  gmat:["Quantitative Reasoning","Verbal Reasoning","Integrated Reasoning","Analytical Writing"],
+  cds:["English","General Knowledge","Elementary Mathematics"],
+  afcat:["Verbal Ability in English","Numerical Ability","Reasoning & Military Aptitude","General Awareness"],
+  epfo:["Reasoning","Quantitative Aptitude","English","General Awareness","Social Security"],
+  ailet:["Legal Aptitude","English","Current Affairs","Reasoning","Mathematics"],
+  ssc_chsl:["Quantitative Aptitude","Reasoning","English","General Awareness"],
+  icse10:["Mathematics","Physics","Chemistry","Biology","History & Civics","Geography","English"],
+  neet_pg:["Medicine","Surgery","OBG","Paediatrics","Psychiatry","Ophthalmology","ENT","Orthopaedics","Radiology","Dermatology"],
+};
+
+const REVISION_MODES = [
+  { id:"rapid", icon:"⚡", label:"Rapid Revision", desc:"Full chapter in 15 min", color:T.amber },
+  { id:"pyq", icon:"📋", label:"PYQ Mode", desc:"Previous year patterns", color:T.purple },
+  { id:"concept", icon:"🧠", label:"Concept Mastery", desc:"Deep understanding", color:T.blue },
+  { id:"probable", icon:"🎯", label:"Most Probable", desc:"High-chance questions", color:T.green },
+  { id:"formula", icon:"∑", label:"Formula Drill", desc:"Key formulas only", color:T.violet },
+  { id:"viva", icon:"🎤", label:"Oral Viva", desc:"Voice-first practice", color:T.pink },
+  { id:"mock", icon:"🏛️", label:"Mock Exam", desc:"Real exam simulation", color:T.red },
+  { id:"weak", icon:"💪", label:"Weak Topic Fix", desc:"Target your gaps", color:T.amber },
+  { id:"mixed", icon:"🌀", label:"Mixed Challenge", desc:"All types combined", color:T.purple },
+  { id:"crash", icon:"🚀", label:"Crash Revision", desc:"Last-minute blitz", color:T.red },
+  { id:"interview", icon:"🤝", label:"Interview Prep", desc:"HR & technical Qs", color:T.blue },
+];
+
+const ANSWER_TYPES = [
+  { id:"mcq", icon:"🔘", label:"MCQ", desc:"4-option choice" },
+  { id:"subjective", icon:"✍️", label:"Subjective", desc:"Detailed writing" },
+  { id:"voice", icon:"🎙️", label:"Voice", desc:"Speak your answer" },
+  { id:"oneword", icon:"💬", label:"One Word / Fill", desc:"Short answer" },
+  { id:"truefalse", icon:"✅", label:"True / False", desc:"Binary choice" },
+];
+
+const LANGUAGES = [
+  { id:"English", label:"English", flag:"🇬🇧", ttsLang:"en-IN", sttLang:"en-IN" },
+  { id:"Hindi", label:"हिंदी", flag:"🇮🇳", ttsLang:"hi-IN", sttLang:"hi-IN" },
+  { id:"Hinglish", label:"Hinglish", flag:"🔀", ttsLang:"hi-IN", sttLang:"hi-IN" },
+  { id:"Bengali", label:"বাংলা", flag:"🟢", ttsLang:"bn-IN", sttLang:"bn-IN" },
+  { id:"Tamil", label:"தமிழ்", flag:"🔵", ttsLang:"ta-IN", sttLang:"ta-IN" },
+  { id:"Telugu", label:"తెలుగు", flag:"🟠", ttsLang:"te-IN", sttLang:"te-IN" },
+  { id:"Marathi", label:"मराठी", flag:"🟡", ttsLang:"mr-IN", sttLang:"mr-IN" },
+];
+
+const XP_LEVELS = [
+  { lvl:1, title:"Beginner", xp:0, icon:"🌱", color:T.text2 },
+  { lvl:5, title:"Learner", xp:200, icon:"📖", color:T.blue },
+  { lvl:10, title:"Scholar", xp:600, icon:"🎓", color:T.purple },
+  { lvl:20, title:"Advanced", xp:1800, icon:"⭐", color:T.violet },
+  { lvl:35, title:"Expert", xp:5000, icon:"🔥", color:T.amber },
+  { lvl:50, title:"Master", xp:12000, icon:"💎", color:T.pink },
+  { lvl:75, title:"Champion", xp:28000, icon:"🏆", color:T.amber },
+  { lvl:100, title:"Revision Beast", xp:60000, icon:"🦁", color:T.red },
+  { lvl:150, title:"Legend", xp:150000, icon:"👑", color:T.purple },
+];
+
+const BADGES = [
+  { id:"first_q", icon:"🌟", label:"First Step", xp:10 },
+  { id:"perfect_session", icon:"💯", label:"Perfect Session", xp:100 },
+  { id:"streak_3", icon:"🔥", label:"On Fire", xp:50 },
+  { id:"streak_7", icon:"🌋", label:"Unstoppable", xp:150 },
+  { id:"streak_30", icon:"⚡", label:"Lightning", xp:500 },
+  { id:"voice_50", icon:"🎙️", label:"Voice Master", xp:75 },
+  { id:"century", icon:"💯", label:"Century", xp:100 },
+  { id:"beast_1000", icon:"🦁", label:"Beast Mode", xp:500 },
+  { id:"concept_king", icon:"👑", label:"Concept King", xp:200 },
+  { id:"night_owl", icon:"🦉", label:"Night Owl", xp:30 },
+  { id:"early_bird", icon:"🐦", label:"Early Bird", xp:30 },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STORAGE & PROFILE REDUCER
+// ─────────────────────────────────────────────────────────────────────────────
+const STORAGE_KEY = "rb_v3";
+const DEFAULT_PROFILE = {
+  version:3, xp:0, streak:0, lastStudyDate:null,
+  totalQuestions:0, totalCorrect:0, totalSessions:0, totalTimeMs:0,
+  voiceAnswerCount:0,
+  badges:[], weakTopics:{}, strongTopics:{}, sessionHistory:[],
+  preferences:{ language:"English", voiceQ:true, voiceSpeed:1.0, answerType:"subjective" },
+};
+
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_PROFILE };
+    const p = JSON.parse(raw);
+    if ((p.version||0) < 3) return { ...DEFAULT_PROFILE };
+    return { ...DEFAULT_PROFILE, ...p };
+  } catch { return { ...DEFAULT_PROFILE }; }
+}
+
+function saveProfile(p) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch {}
+}
+
+function profileReducer(state, action) {
+  switch(action.type) {
+    case "SESSION_END": {
+      const { results, meta } = action;
+      const correct = results.filter(r => r.score >= 70).length;
+      const xpEarned = correct * 15 + Math.round((meta.avgScore||0) * 0.4) + (results.length * 2);
+      const today = new Date().toDateString();
+      const yesterday = new Date(Date.now()-86400000).toDateString();
+      const newStreak = state.lastStudyDate === today ? state.streak
+        : state.lastStudyDate === yesterday ? state.streak + 1 : 1;
+      const newWeak = { ...state.weakTopics };
+      const newStrong = { ...state.strongTopics };
+      results.forEach(r => {
+        const t = r.topic || "General";
+        if (r.score < 50) { newWeak[t] = (newWeak[t]||0) + 1; }
+        else if (r.score >= 80) { newStrong[t] = (newStrong[t]||0) + 1; if(newWeak[t]) delete newWeak[t]; }
+      });
+      const totalQ = state.totalQuestions + results.length;
+      const totalC = state.totalCorrect + correct;
+      const newBadges = [...state.badges];
+      const addBadge = (id) => { if (!newBadges.includes(id)) newBadges.push(id); };
+      if (totalQ >= 1) addBadge("first_q");
+      if (results.every(r => r.score >= 90) && results.length >= 5) addBadge("perfect_session");
+      if (newStreak >= 3) addBadge("streak_3");
+      if (newStreak >= 7) addBadge("streak_7");
+      if (newStreak >= 30) addBadge("streak_30");
+      if (totalQ >= 100) addBadge("century");
+      if (totalQ >= 1000) addBadge("beast_1000");
+      if ((state.voiceAnswerCount||0) + (meta.voiceCount||0) >= 50) addBadge("voice_50");
+      const hour = new Date().getHours();
+      if (hour >= 23 || hour < 4) addBadge("night_owl");
+      if (hour >= 5 && hour < 7) addBadge("early_bird");
+      const history = [{ ...meta, timestamp:Date.now(), correct, total:results.length }, ...state.sessionHistory].slice(0,50);
+      const next = { ...state, xp:state.xp+xpEarned, streak:newStreak, lastStudyDate:today, totalQuestions:totalQ, totalCorrect:totalC, totalSessions:state.totalSessions+1, totalTimeMs:(state.totalTimeMs||0)+(meta.durationMs||0), voiceAnswerCount:(state.voiceAnswerCount||0)+(meta.voiceCount||0), badges:newBadges, weakTopics:newWeak, strongTopics:newStrong, sessionHistory:history };
+      saveProfile(next);
+      return next;
+    }
+    case "PREF": {
+      const next = { ...state, preferences:{ ...state.preferences, ...action.prefs } };
+      saveProfile(next);
+      return next;
+    }
+    default: return state;
+  }
+}
